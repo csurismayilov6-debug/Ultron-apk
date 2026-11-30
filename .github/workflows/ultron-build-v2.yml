@@ -1,0 +1,65 @@
+name: Build ULTRON APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create React Native Base Project
+        run: |
+          npx --yes @react-native-community/cli@0.73.6 init UltronTemp --version 0.73.6 --skip-install
+          cp -rn UltronTemp/* .
+          cp -rn UltronTemp/.[!.]* . 2>/dev/null || true
+          rm -rf UltronTemp
+
+      - name: Install Dependencies
+        run: |
+          npm install --no-audit --no-fund \
+            @react-native-community/netinfo@11.3.1 \
+            @react-native-voice/voice@3.2.4 \
+            llama.rn@0.3.5 \
+            react-native-encrypted-storage@4.0.3 \
+            react-native-fs@2.20.0 \
+            react-native-sqlite-storage@6.0.1 \
+            react-native-tts@4.1.0
+
+      - name: Apply ULTRON Custom Files
+        run: |
+          if [ -d "ultron_src" ]; then
+            cp -r ultron_src/* .
+          fi
+
+      - name: Grant Gradlew Permission & Build APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
